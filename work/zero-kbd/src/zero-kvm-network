@@ -1,0 +1,77 @@
+#!/bin/sh
+set -eu
+
+IP_FORWARD_STATE=/run/zero-kvm/ip_forward.previous
+IPV6_STATE=/run/zero-kvm/disable_ipv6.previous
+
+save_sysctl_once() {
+    key=$1
+    path=$2
+    if [ ! -e "$path" ]; then
+        umask 077
+        /usr/sbin/sysctl -n "$key" > "$path"
+    fi
+}
+
+restore_sysctl() {
+    key=$1
+    path=$2
+    if [ ! -r "$path" ]; then
+        return 0
+    fi
+    value=$(cat "$path")
+    case "$value" in
+        0|1) /usr/sbin/sysctl -w "$key=$value" >/dev/null 2>&1 || true ;;
+        *) echo "invalid saved sysctl value: $path" >&2 ;;
+    esac
+    rm -f "$path"
+}
+
+down_network() {
+    /usr/sbin/ip link set usb0 down 2>/dev/null || true
+    /usr/sbin/nft delete table inet zero_kvm 2>/dev/null || true
+    /usr/sbin/ip address flush dev usb0 2>/dev/null || true
+    restore_sysctl net.ipv6.conf.usb0.disable_ipv6 "$IPV6_STATE"
+    restore_sysctl net.ipv4.ip_forward "$IP_FORWARD_STATE"
+}
+
+cleanup_on_failure() {
+    status=$?
+    trap - EXIT HUP INT TERM
+    if [ "$status" -eq 0 ]; then
+        status=1
+    fi
+    down_network
+    exit "$status"
+}
+
+case "${1:-}" in
+    up)
+        trap cleanup_on_failure EXIT HUP INT TERM
+        if [ ! -d /sys/class/net/usb0 ]; then
+            echo 'USB network interface usb0 does not exist' >&2
+            exit 1
+        fi
+        save_sysctl_once net.ipv4.ip_forward "$IP_FORWARD_STATE"
+        save_sysctl_once net.ipv6.conf.usb0.disable_ipv6 "$IPV6_STATE"
+        /usr/sbin/sysctl -w net.ipv6.conf.usb0.disable_ipv6=1 >/dev/null
+        /usr/sbin/sysctl -w net.ipv4.ip_forward=1 >/dev/null
+        /usr/sbin/ip address replace 10.55.0.1/24 dev usb0
+        /usr/sbin/nft delete table inet zero_kvm 2>/dev/null || true
+        /usr/sbin/nft -f /etc/zero-kvm/zero-kvm.nft
+        /usr/sbin/ip link set usb0 up
+        trap - EXIT HUP INT TERM
+        ;;
+    check)
+        sleep 1
+        /usr/sbin/ip -4 address show dev usb0 | grep -F 'inet 10.55.0.1/24' >/dev/null
+        /usr/sbin/nft list table inet zero_kvm >/dev/null
+        ;;
+    down)
+        down_network
+        ;;
+    *)
+        echo 'usage: zero-kvm-network {up|check|down}' >&2
+        exit 2
+        ;;
+esac

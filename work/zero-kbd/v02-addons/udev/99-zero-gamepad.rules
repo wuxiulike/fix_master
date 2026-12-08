@@ -1,0 +1,1 @@
+SUBSYSTEM=="hidg", KERNEL=="hidg3", TAG+="systemd", ENV{SYSTEMD_WANTS}="zero-gamepad.service"

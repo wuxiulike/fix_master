@@ -1,0 +1,141 @@
+#!/opt/pi3-kvm-hermes/venv/bin/python
+from __future__ import annotations
+
+import argparse
+import copy
+import os
+import stat
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+MESSAGE_TOOLSETS = (
+    "web",
+    "memory",
+    "session_search",
+    "clarify",
+    "visual-repair",
+)
+CONFIG_PATH = Path("/etc/pi3-kvm/hermes-config.yaml")
+MCP_TOOLS = (
+    "kvm_status",
+    "kvm_screenshot",
+    "kvm_observe",
+    "kvm_plan_status",
+    "kvm_stop",
+)
+
+
+def configure(source: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(source, dict):
+        raise ValueError("Hermes 配置必须是 YAML 对象")
+    result = copy.deepcopy(source)
+    servers = result.get("mcp_servers")
+    if servers is None:
+        servers = {}
+    if not isinstance(servers, dict):
+        raise ValueError("mcp_servers 必须是对象")
+    servers["visual-repair"] = {
+        "command": "/opt/pi3-kvm-hermes/venv/bin/python",
+        "args": ["/usr/local/lib/pi3-kvm/pi3_kvm/hermes_tool_server.py"],
+        "connect_timeout": 15,
+        "timeout": 190,
+        "tools": {"include": list(MCP_TOOLS)},
+    }
+    result["mcp_servers"] = servers
+
+    platform_toolsets = result.get("platform_toolsets")
+    if platform_toolsets is None:
+        platform_toolsets = {}
+    if not isinstance(platform_toolsets, dict):
+        raise ValueError("platform_toolsets 必须是对象")
+    platform_toolsets["feishu"] = list(MESSAGE_TOOLSETS)
+    platform_toolsets["weixin"] = list(MESSAGE_TOOLSETS)
+    result["platform_toolsets"] = platform_toolsets
+    return result
+
+
+def configure_path(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except OSError as error:
+        raise ValueError("Hermes 配置文件不存在") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("Hermes 配置必须是普通文件")
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        raise ValueError("Hermes 配置无法读取") from error
+    if loaded is None:
+        loaded = {}
+    if not isinstance(loaded, dict):
+        raise ValueError("Hermes 配置必须是 YAML 对象")
+    data = yaml.safe_dump(
+        configure(loaded),
+        allow_unicode=True,
+        sort_keys=False,
+    ).encode("utf-8")
+
+    descriptor, temporary = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        dir=path.parent,
+    )
+    temporary_path = Path(temporary)
+    try:
+        os.fchmod(descriptor, 0o640)
+        if hasattr(os, "fchown"):
+            os.fchown(descriptor, info.st_uid, info.st_gid)
+        with os.fdopen(descriptor, "wb", closefd=False) as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.close(descriptor)
+        descriptor = -1
+        os.replace(temporary_path, path)
+        os.chmod(path, 0o640)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        temporary_path.unlink(missing_ok=True)
+
+
+def validate_managed_path(
+    path: Path = CONFIG_PATH,
+    *,
+    effective_uid: int | None = None,
+) -> None:
+    if effective_uid is None:
+        if not hasattr(os, "geteuid"):
+            raise ValueError("Hermes 配置只能在 POSIX 主机上更新")
+        effective_uid = os.geteuid()
+    if effective_uid != 0:
+        raise ValueError("Hermes 配置必须由 root 更新")
+
+    try:
+        parent_info = path.parent.lstat()
+        file_info = path.lstat()
+    except OSError as error:
+        raise ValueError("Hermes 托管配置不存在") from error
+    if not stat.S_ISDIR(parent_info.st_mode):
+        raise ValueError("Hermes 配置目录无效")
+    if parent_info.st_uid != 0 or stat.S_IMODE(parent_info.st_mode) & 0o022:
+        raise ValueError("Hermes 配置目录必须由 root 管理且不可组写或其他用户写")
+    if not stat.S_ISREG(file_info.st_mode) or file_info.st_uid != 0:
+        raise ValueError("Hermes 配置必须是 root 拥有的普通文件")
+    if stat.S_IMODE(file_info.st_mode) & 0o022:
+        raise ValueError("Hermes 配置不可组写或其他用户写")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="configure-hermes-kvm-tools")
+    parser.parse_args(argv)
+    validate_managed_path()
+    configure_path(CONFIG_PATH)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

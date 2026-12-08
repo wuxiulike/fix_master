@@ -1,0 +1,13 @@
+[Unit]
+Description=Zero local HID mouse service
+Requires=zero-kvm-gadget.service
+After=zero-kvm-gadget.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0007
+ExecStart=/usr/bin/python3 /usr/local/lib/zero-kbd/mouse_service.py --socket /run/zero-mouse.sock --relative /dev/hidg1 --absolute /dev/hidg2 --group wuxiu
+Restart=on-failure
+RestartSec=2

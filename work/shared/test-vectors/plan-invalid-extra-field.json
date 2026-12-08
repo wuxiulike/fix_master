@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "plan_id": "4821",
+  "created_at": 1787961600,
+  "expires_at": 1787961720,
+  "media_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "state_generation": 1,
+  "actions": [
+    {"kind": "release_all", "text": "unexpected"}
+  ]
+}

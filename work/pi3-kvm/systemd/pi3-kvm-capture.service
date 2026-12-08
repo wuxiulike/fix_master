@@ -1,0 +1,31 @@
+[Unit]
+Description=Pi 3 HDMI capture service
+After=local-fs.target
+
+[Service]
+Type=simple
+User=pi3-kvm-capture
+Group=pi3-kvm-media
+SupplementaryGroups=video
+RuntimeDirectory=pi3-kvm
+StateDirectory=pi3-kvm-capture
+StateDirectoryMode=0750
+UMask=0027
+Environment=PYTHONPATH=/usr/local/lib/pi3-kvm
+ExecStartPre=/usr/bin/v4l2-ctl -d /dev/v4l-subdev0 --clear-edid 0
+ExecStartPre=/usr/bin/v4l2-ctl -d /dev/v4l-subdev0 --set-edid pad=0,file=/usr/local/share/pi3-kvm/two-lane.edid
+ExecStart=/usr/bin/python3 -m pi3_kvm.capture_server --root /var/lib/pi3-kvm-capture/captures
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/pi3-kvm /var/lib/pi3-kvm-capture
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=/dev/video0 rw
+DeviceAllow=/dev/v4l-subdev0 rw
+
+[Install]
+WantedBy=multi-user.target

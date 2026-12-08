@@ -1,0 +1,88 @@
+#!/usr/bin/python3
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import sys
+from typing import Any
+
+SOCKET_TIMEOUT_SECONDS = 75.0
+
+COMMANDS = {
+    "safe": "safe",
+    "boot-windows": "boot_windows",
+    "boot-ubuntu": "boot_ubuntu",
+    "runtime": "runtime",
+    "net-driver": "net_driver",
+    "net-windows": "net_windows",
+    "net-linux": "net_linux",
+}
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="profilectl", description="Control Zero KVM USB profile")
+    parser.add_argument("--socket", default="/run/zero-kvm/profile.sock")
+    parser.add_argument(
+        "command",
+        choices=(*COMMANDS, "status"),
+    )
+    return parser.parse_args(argv)
+
+
+def request_for(command: str) -> dict[str, str]:
+    try:
+        return {"profile": COMMANDS[command]}
+    except KeyError as error:
+        raise ValueError(f"未知命令: {command}") from error
+
+
+def request_from_args(args: argparse.Namespace) -> dict[str, Any]:
+    if args.command == "status":
+        return {"command": "status"}
+    return request_for(args.command)
+
+
+def call_service(
+    socket_path: str,
+    request: dict[str, Any],
+    timeout_seconds: float = SOCKET_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    payload = json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout_seconds)
+        client.connect(socket_path)
+        client.sendall(payload)
+        data = bytearray()
+        while b"\n" not in data:
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            data.extend(chunk)
+            if len(data) > 65536:
+                raise RuntimeError("服务响应过长")
+    line = bytes(data).split(b"\n", 1)[0]
+    if not line:
+        raise RuntimeError("服务响应为空")
+    response = json.loads(line.decode("utf-8"))
+    if not isinstance(response, dict):
+        raise RuntimeError("服务响应不是 JSON 对象")
+    return response
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        response = call_service(args.socket, request_from_args(args))
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as error:
+        print(f"profilectl: {error}", file=sys.stderr)
+        return 2
+    if not response.get("ok"):
+        print(f"profilectl: {response.get('error', 'unknown error')}", file=sys.stderr)
+        return 1
+    print(json.dumps(response.get("status", {}), ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

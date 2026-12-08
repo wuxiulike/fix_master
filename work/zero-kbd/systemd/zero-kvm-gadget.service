@@ -1,0 +1,23 @@
+[Unit]
+Description=Zero KVM USB profile manager
+After=sys-kernel-config.mount systemd-modules-load.service
+After=zero-kbd-gadget.service
+Conflicts=zero-kbd-gadget.service
+Before=zero-kbd.service zero-mouse.service zero-kvm-panel.service zero-kvm-executor.service
+
+[Service]
+Type=simple
+User=root
+Group=zero-kvm-admin
+IOSchedulingClass=idle
+RuntimeDirectory=zero-kvm
+RuntimeDirectoryMode=0750
+ExecStartPre=/usr/local/sbin/zero-kvm-gadget safe
+ExecStart=/usr/bin/python3 /usr/local/lib/zero-kbd/profile_service.py
+ExecStopPost=/usr/local/sbin/zero-kvm-service-stop ${SERVICE_RESULT}
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

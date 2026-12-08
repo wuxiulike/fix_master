@@ -1,0 +1,12 @@
+[Unit]
+Description=Zero local HID gamepad service
+After=zero-kvm-gadget.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/zero-kbd/gamepad_service.py --socket /run/zero-gamepad.sock --device /dev/hidg3 --group pi
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

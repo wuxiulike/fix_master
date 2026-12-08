@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    success)
+        exec /usr/local/sbin/zero-kvm-gadget stop
+        ;;
+    *)
+        exec /usr/local/sbin/zero-kvm-gadget safe
+        ;;
+esac

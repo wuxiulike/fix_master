@@ -1,0 +1,94 @@
+#!/usr/bin/python3
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import sys
+
+
+SOCKET_PATH = "/run/pi3-kvm-repair/repair.sock"
+CLIENT_TIMEOUT_SECONDS = 180
+COMMANDS = {
+    "status": "status",
+    "screenshot": "screenshot",
+    "observe": "observe",
+    "observe-5s": "observe_5s",
+    "plan-status": "plan_status",
+}
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(prog="repair-loopctl")
+    result.add_argument("command", choices=tuple(COMMANDS))
+    result.add_argument("plan_id", nargs="?")
+    return result
+
+
+def build_request(args: argparse.Namespace) -> dict[str, object]:
+    if args.command == "plan-status":
+        if args.plan_id is None or len(args.plan_id) != 4 or not args.plan_id.isdigit():
+            raise ValueError("PLAN_ID must be exactly four digits")
+        return {"command": COMMANDS[args.command], "plan_id": args.plan_id}
+    if args.plan_id is not None:
+        raise ValueError(f"{args.command} does not accept PLAN_ID")
+    return {"command": COMMANDS[args.command]}
+
+
+def validate_response(response: bytes) -> dict[str, object]:
+    if (
+        not response.endswith(b"\n")
+        or len(response) > 65536
+        or response.count(b"\n") != 1
+    ):
+        raise ValueError("修复循环响应无效")
+    envelope = json.loads(response)
+    if not isinstance(envelope, dict) or not isinstance(envelope.get("ok"), bool):
+        raise ValueError("修复循环响应无效")
+    if envelope["ok"] is True:
+        result = envelope.get("result")
+        if set(envelope) != {"ok", "result"} or not (
+            isinstance(result, dict)
+            or (
+                isinstance(result, str)
+                and result
+                in {"no_signal", "no_action", "changing", "state_changed"}
+            )
+        ):
+            raise ValueError("修复循环响应无效")
+    elif (
+        set(envelope) != {"ok", "error"}
+        or not isinstance(envelope["error"], str)
+        or not envelope["error"]
+    ):
+        raise ValueError("修复循环响应无效")
+    return envelope
+
+
+def main() -> int:
+    args = parser().parse_args()
+    try:
+        request = build_request(args)
+        payload = (
+            json.dumps(
+                request,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            + b"\n"
+        )
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(CLIENT_TIMEOUT_SECONDS)
+            client.connect(SOCKET_PATH)
+            client.sendall(payload)
+            response = client.makefile("rb").read(65537)
+        envelope = validate_response(response)
+    except (OSError, socket.timeout, ValueError, json.JSONDecodeError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    print(json.dumps(envelope, ensure_ascii=False, indent=2))
+    return 0 if envelope["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

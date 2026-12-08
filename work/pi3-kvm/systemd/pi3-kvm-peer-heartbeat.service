@@ -1,0 +1,31 @@
+[Unit]
+Description=Pi 3 KVM status heartbeat to Zero panel
+After=network-online.target pi3-kvm-controller.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi3-kvm
+Group=pi3-kvm-planner
+Environment=PYTHONPATH=/usr/local/lib/pi3-kvm
+EnvironmentFile=/etc/pi3-kvm/peer-heartbeat.env
+ExecStart=/usr/bin/python3 -m pi3_kvm.peer_heartbeat
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

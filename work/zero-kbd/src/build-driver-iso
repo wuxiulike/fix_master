@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+[ "$#" -eq 1 ] || { echo 'usage: build-driver-iso OUTPUT_ISO' >&2; exit 2; }
+base=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+source_dir="$base/drivers/windows-rndis"
+xorriso=${XORRISO:-/usr/bin/xorriso}
+"$xorriso" -as mkisofs -quiet -J -R -volid ZERO_KVM_NET -o "$1" "$source_dir"
+image_bytes=$(stat -c %s -- "$1")
+[ "$image_bytes" -ge 1048576 ] || truncate -s 1M -- "$1"

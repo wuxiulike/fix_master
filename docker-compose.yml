@@ -1,0 +1,12 @@
+services:
+  zerokvm-studio:
+    build: .
+    image: zerokvm-studio:latest
+    container_name: zerokvm-studio
+    restart: unless-stopped
+    ports:
+      - "18773:8765"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TZ=Asia/Shanghai

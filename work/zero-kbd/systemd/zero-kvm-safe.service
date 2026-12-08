@@ -1,0 +1,11 @@
+[Unit]
+Description=Recover Zero KVM USB profile to SAFE
+After=zero-kvm-gadget.service zero-kvm-network.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/profilectl safe
+TimeoutStartSec=75
+NoNewPrivileges=yes

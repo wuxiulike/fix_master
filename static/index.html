@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix Master</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306b6d4'/%3E%3Cpath d='M8 11h16v10H8z' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M13 25h6' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="8" fill="#06b6d4"/><path d="M8 11h16v10H8z" fill="none" stroke="#04202a" stroke-width="2.2"/><path d="M13 25h6" stroke="#04202a" stroke-width="2.2"/></svg>
+    <span>Fix <b>Master</b></span>
+  </div>
+  <div id="conn-badge" class="badge"><i class="dot"></i><span>连接中…</span></div>
+  <div id="pills"></div>
+  <nav id="mode-tabs">
+    <button data-mode="install">💿 装系统</button>
+    <button data-mode="repair">🔧 维修维护</button>
+    <button data-mode="gaming">🎮 打游戏</button>
+  </nav>
+  <div class="spacer"></div>
+  <button id="btn-estop" class="btn danger" title="立即停止宏与 AI">🛑 紧急停止</button>
+  <button id="btn-settings" class="btn">⚙️ 系统配置</button>
+</header>
+
+<main>
+  <section id="stage">
+    <div id="viewport-card" class="card">
+      <div id="toolbar">
+        <button id="tb-mouse" class="tb on" title="在画面上移动/点击即控制目标机">🖱️ 画面直控</button>
+        <button id="tb-rel" class="tb" title="锁定指针发送相对移动与点击（游戏或绝对鼠标无响应时使用，按 Esc 退出）">🕹️ 相对鼠标</button>
+        <button id="tb-gp" class="tb" title="将键鼠映射为真实 USB Xbox 手柄（支持长按 WASD 走路、鼠标转视角，玩 GTA6 / Xbox 串流）">🎮 Xbox手柄</button>
+        <button id="tb-kbd" class="tb" title="锁定键盘输入到目标机（不锁定时点击画面也可直接打字）">⌨️ 键盘接管</button>
+        <button id="tb-pick" class="tb" title="点击画面获取坐标并填入对话框">🎯 坐标拾取</button>
+        <button id="tb-snap" class="tb" title="保存当前画面">📸 截图</button>
+        <button id="tb-refresh" class="tb" title="重新连接视频流">🔄</button>
+        <button id="tb-full" class="tb" title="全屏">⛶</button>
+        <span class="spacer"></span>
+        <label id="scene-wrap" class="hidden">演示场景
+          <select id="scene-select">
+            <option value="bios">BIOS 设置</option>
+            <option value="ubuntu_live">Ubuntu 安装器</option>
+            <option value="desktop_repair">桌面 / 终端</option>
+            <option value="arcade_game">街机小游戏</option>
+          </select>
+        </label>
+      </div>
+      <div id="viewport" tabindex="0">
+        <img id="screen" alt="目标机画面" draggable="false">
+        <canvas id="overlay"></canvas>
+        <div id="no-signal"><div><div class="big">📺</div><div id="no-signal-text">等待画面…</div></div></div>
+        <div id="mode-hint" class="hidden"></div>
+      </div>
+      <div id="viewport-foot"><span id="foot-frame">—</span><span id="foot-cursor"></span></div>
+    </div>
+
+    <div id="dock" class="card">
+      <div id="dock-panel"></div>
+      <div id="dock-common">
+        <div class="keys" id="quick-keys">
+          <button data-key="ENTER">Enter</button><button data-key="ESC">Esc</button><button data-key="TAB">Tab</button>
+          <button data-key="DELETE">Del</button><button data-key="F2">F2</button><button data-key="F10">F10</button><button data-key="F12">F12</button>
+          <button data-key="UP">↑</button><button data-key="DOWN">↓</button><button data-key="LEFT">←</button><button data-key="RIGHT">→</button>
+          <button data-combo="CTRL+ALT+T">Ctrl+Alt+T</button><button data-combo="ALT+F2">Alt+F2</button><button data-combo="CTRL+ALT+DELETE">Ctrl+Alt+Del</button>
+        </div>
+        <div class="typebar">
+          <input id="type-input" placeholder="向目标机输入文本（非密码）…" autocomplete="off">
+          <button id="type-send" class="btn small">发送</button>
+          <button id="type-send-enter" class="btn small">发送+回车</button>
+          <button id="btn-secret" class="btn small accent">🔐 安全输入密码</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="copilot" class="card">
+    <div id="copilot-head">
+      <div class="title">🤖 AI 副驾</div>
+      <div id="llm-badges"></div>
+      <div class="spacer"></div>
+      <span id="agent-state" class="badge small"><i class="dot"></i><span>空闲</span></span>
+      <button id="btn-clear" class="btn small" title="清空对话">清空</button>
+    </div>
+    <div id="messages"></div>
+    <div id="chips"></div>
+    <div id="composer">
+      <textarea id="prompt" rows="2" placeholder="告诉 AI 要做什么，例如：“进 BIOS 把 U 盘设为第一启动项”。Enter 发送，Shift+Enter 换行"></textarea>
+      <div class="composer-row">
+        <label class="chk"><input type="checkbox" id="opt-frame" checked> 附带画面</label>
+        <label class="chk" title="AI 会连续观察并行动，直到完成或达到步数上限"><input type="checkbox" id="opt-auto"> 连续自主</label>
+        <label class="chk hidden" id="steps-wrap">步数 <input type="number" id="opt-steps" value="20" min="1" max="300"></label>
+        <span class="spacer"></span>
+        <button id="btn-send" class="btn primary">发送</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- 设置 -->
+<div id="modal-settings" class="modal hidden">
+  <div class="modal-box wide">
+    <div class="modal-head"><b>⚙️ 系统配置</b><button class="x" data-close>✕</button></div>
+    <div class="tabs" id="settings-tabs">
+      <button data-tab="llm" class="on">大模型 API</button>
+      <button data-tab="pi">树莓派 KVM</button>
+      <button data-tab="safety">安全与技能</button>
+      <button data-tab="macros">快捷键与宏</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabpane" data-pane="llm">
+        <h4>主模型（决策、对话）</h4>
+        <div class="grid2">
+          <label>服务商<select id="llm-provider"></select></label>
+          <label>模型<input data-path="llm.model" list="llm-models" autocomplete="off"><datalist id="llm-models"></datalist></label>
+          <label class="span2">Base URL<input data-path="llm.base_url" placeholder="https://api.deepseek.com/v1"></label>
+          <label class="span2">API Key <span class="secret-row"><input type="password" data-path="llm.api_key" placeholder="sk-…" autocomplete="new-password"><button class="btn small" data-clear="llm.api_key" type="button">清除</button></span></label>
+          <label class="chk span2"><input type="checkbox" data-path="llm.supports_vision"> 该模型支持图片输入（DeepSeek V4/Flash 支持；纯文本模型请关闭并启用下方视觉助手）</label>
+          <label class="chk span2"><input type="checkbox" data-path="llm.enable_thinking"> 开启思考模式（DeepSeek 等推理模型；关闭可降低延迟，打游戏推荐关闭，装系统/排障推荐开启）</label>
+          <label>温度<input type="number" step="0.1" min="0" max="2" data-path="llm.temperature"></label>
+          <label>单次最大输出 tokens<input type="number" data-path="llm.max_tokens" min="256" max="32768"></label>
+          <label>自主最大步数<input type="number" data-path="llm.max_steps" min="1" max="300"></label>
+          <label>超时(秒)<input type="number" data-path="llm.timeout_sec" min="10" max="600"></label>
+        </div>
+        <div class="row"><button class="btn" id="test-llm">测试主模型连通性</button><span class="test-result" id="test-llm-res"></span></div>
+
+        <h4>视觉助手（可选）<small>当主模型看不懂图片时，由它把屏幕画面“翻译”成文字和坐标给主模型</small></h4>
+        <div class="grid2">
+          <label class="chk span2"><input type="checkbox" data-path="vision.enabled"> 启用视觉助手</label>
+          <label>服务商<select id="vision-provider"></select></label>
+          <label>模型<input data-path="vision.model" list="vision-models" autocomplete="off"><datalist id="vision-models"></datalist></label>
+          <label class="span2">Base URL<input data-path="vision.base_url"></label>
+          <label class="span2">API Key <span class="secret-row"><input type="password" data-path="vision.api_key" autocomplete="new-password"><button class="btn small" data-clear="vision.api_key" type="button">清除</button></span></label>
+          <label>超时(秒)<input type="number" data-path="vision.timeout_sec" min="10" max="300"></label>
+        </div>
+        <div class="row"><button class="btn" id="test-vision">测试视觉能力（会发送当前画面）</button><span class="test-result" id="test-vision-res"></span></div>
+      </div>
+
+      <div class="tabpane hidden" data-pane="pi">
+        <div class="grid2">
+          <label class="span2">运行模式
+            <select data-path="pi.mode"><option value="mock">演示模式（虚拟目标机，无需硬件）</option><option value="ssh">真实树莓派（SSH）</option></select></label>
+          <label>树莓派地址<input data-path="pi.host" placeholder="192.168.1.100"></label>
+          <label>SSH 端口<input type="number" data-path="pi.port"></label>
+          <label>用户名<input data-path="pi.username"></label>
+          <label>认证方式<select data-path="pi.auth_type"><option value="key">私钥</option><option value="password">密码</option></select></label>
+          <label>私钥路径<input data-path="pi.key_path" placeholder="~/.ssh/id_rsa"></label>
+          <label>SSH 密码 <span class="secret-row"><input type="password" data-path="pi.password" autocomplete="new-password"><button class="btn small" data-clear="pi.password" type="button">清除</button></span></label>
+          <label class="span2">期望的主机指纹（SHA256）<input data-path="pi.expected_host_fingerprint"></label>
+          <label class="chk span2"><input type="checkbox" data-path="pi.verify_host_key"> 校验主机密钥（强烈建议保持开启）</label>
+          <label>视频来源<select data-path="pi.video_source"><option value="ssh_poll">SSH 轮询截图（默认）</option><option value="external_mjpeg">外部 MJPEG 流（更流畅）</option></select></label>
+          <label>外部流地址<input data-path="pi.external_stream_url" placeholder="http://192.168.1.100:8080/stream"></label>
+          <label>目标帧率 (0.2–15)<input type="number" step="0.5" min="0.2" max="15" data-path="pi.target_fps"></label>
+          <label>JPEG 质量<input type="number" min="30" max="100" data-path="pi.jpeg_quality"></label>
+          <label class="chk span2"><input type="checkbox" data-path="pi.use_sudo"> 命令使用 sudo -n</label>
+        </div>
+        <p class="hint">保存后会自动重新连接。切换到“真实树莓派”前，请确认主机指纹与 SSH 密钥可用。</p>
+      </div>
+
+      <div class="tabpane hidden" data-pane="safety">
+        <div class="grid2">
+          <label class="chk span2"><input type="checkbox" data-path="safety.require_approval_destructive"> 高风险操作（切换镜像、EDID、AMI USB、USB 重置进 BIOS）需要人工批准</label>
+          <label class="chk span2"><input type="checkbox" data-path="safety.auto_load_skill"> 让 AI 加载 zero-kvm-direct-install 技能文档</label>
+          <label class="chk span2"><input type="checkbox" data-path="safety.include_j4125_handoff"> 附带 J4125 设备交接记录</label>
+          <label>动作后等待(ms)<input type="number" data-path="safety.action_settle_ms" min="0" max="5000"></label>
+          <label>目标盘提示<input data-path="safety.target_disk_hint"></label>
+          <label>安装账户<input data-path="safety.install_username"></label>
+          <label>主机名<input data-path="safety.install_hostname"></label>
+          <label>时区<input data-path="safety.install_timezone"></label>
+          <label>代理（可选）<input data-path="safety.proxy_url" placeholder="http://127.0.0.1:7890"></label>
+        </div>
+        <p class="hint">安装密码不会保存在这里：AI 需要密码时会暂停，由你通过「🔐 安全输入密码」直接注入目标机，不经过大模型。</p>
+      </div>
+
+      <div class="tabpane hidden" data-pane="macros">
+        <div class="row between"><h4 style="margin:0">宏列表</h4><button class="btn small" id="settings-new-macro">＋ 新建宏</button></div>
+        <div id="macro-list"></div>
+        <h4>键盘接管说明</h4>
+        <table class="kv"><tr><td>普通字符</td><td>装系统/维修模式下作为文本输入；游戏模式下作为按键</td></tr>
+        <tr><td>Ctrl / Alt / Win + 键</td><td>作为组合键发送</td></tr>
+        <tr><td>方向键、F1–F12、Esc、Tab…</td><td>直接发送</td></tr>
+        <tr><td>退出接管</td><td>再点一次「键盘接管」，或点击页面上的任意输入框</td></tr></table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span id="settings-msg" class="hint"></span><span class="spacer"></span>
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="settings-save">保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 安全输入密码 -->
+<div id="modal-secret" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><b>🔐 安全输入密码</b><button class="x" data-close>✕</button></div>
+    <div class="modal-body">
+      <p class="hint">密码直接发送到目标机键盘，<b>不会</b>被保存、记录，也<b>不会</b>发送给大模型。请先点击目标机上的密码框。</p>
+      <input type="password" id="secret-input" placeholder="输入密码" autocomplete="new-password" style="width:100%">
+    </div>
+    <div class="modal-foot"><span class="spacer"></span>
+      <button class="btn" id="secret-send">输入</button>
+      <button class="btn primary" id="secret-send-enter">输入并回车</button></div>
+  </div>
+</div>
+
+<!-- 宏编辑器 -->
+<div id="modal-macro" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><b>🎬 宏编辑器</b><button class="x" data-close>✕</button></div>
+    <div class="modal-body">
+      <div class="grid2">
+        <label>名称<input id="macro-name" placeholder="例如：连点开火"></label>
+        <label>分类<select id="macro-cat"><option value="gaming">游戏</option><option value="install">装系统</option><option value="repair">维修</option></select></label>
+        <label>循环次数（0=无限，用急停结束）<input type="number" id="macro-loop" value="1" min="0" max="9999"></label>
+      </div>
+      <label style="display:block;margin-top:10px">步骤（每行一条）
+        <textarea id="macro-steps" rows="9" spellcheck="false" placeholder="key W&#10;sleep 150&#10;combo CTRL+ALT+T&#10;type hello&#10;click 640 360&#10;move 100 200"></textarea></label>
+      <p class="hint">指令：<code>key 按键</code> · <code>combo A+B+C</code> · <code>type 文本</code> · <code>click x y</code> · <code>move x y</code> · <code>sleep 毫秒</code></p>
+    </div>
+    <div class="modal-foot"><span class="spacer"></span><button class="btn" data-close>取消</button><button class="btn primary" id="macro-save">保存</button></div>
+  </div>
+</div>
+
+<!-- 截图查看 -->
+<div id="modal-snap" class="modal hidden">
+  <div class="modal-box wide">
+    <div class="modal-head"><b id="snap-title">截图</b><button class="x" data-close>✕</button></div>
+    <div class="modal-body"><img id="snap-img" style="width:100%;border-radius:8px"></div>
+    <div class="modal-foot"><a id="snap-dl" class="btn" download>下载</a><button class="btn danger" id="snap-del">删除</button><span class="spacer"></span><button class="btn" data-close>关闭</button></div>
+  </div>
+</div>
+
+<!-- 通用确认 -->
+<div id="modal-confirm" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><b id="confirm-title">确认</b></div>
+    <div class="modal-body"><div id="confirm-body"></div>
+      <label class="chk hidden" id="confirm-check-wrap" style="margin-top:12px"><input type="checkbox" id="confirm-check"> <span id="confirm-check-label"></span></label></div>
+    <div class="modal-foot"><span class="spacer"></span><button class="btn" id="confirm-cancel">取消</button><button class="btn primary" id="confirm-ok">确定</button></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+table inet zero_kvm {
+  set private_ipv4 {
+    type ipv4_addr
+    flags interval
+    elements = { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }
+  }
+
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname "usb0" udp dport { 53, 67 } accept
+    iifname "usb0" tcp dport 53 accept
+    iifname "usb0" drop
+  }
+
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    oifname "usb0" ct state established,related accept
+    iifname "usb0" meta nfproto ipv6 drop
+    iifname "usb0" ip daddr @private_ipv4 drop
+    iifname "usb0" oifname "wlan0" accept
+    iifname "usb0" drop
+    oifname "usb0" drop
+  }
+
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    iifname "usb0" ip saddr 10.55.0.0/24 oifname "wlan0" masquerade
+  }
+}

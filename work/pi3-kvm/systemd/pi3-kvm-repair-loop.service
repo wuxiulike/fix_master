@@ -1,0 +1,38 @@
+[Unit]
+Description=Pi 3 visual repair loop
+After=pi3-kvm-capture.service pi3-kvm-controller.service network-online.target time-sync.target
+Requires=pi3-kvm-capture.service pi3-kvm-controller.service
+Wants=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=pi3-kvm-agent
+Group=pi3-kvm-hermes
+SupplementaryGroups=pi3-kvm-planner pi3-kvm-media pi3-kvm-emergency
+RuntimeDirectory=pi3-kvm-repair
+RuntimeDirectoryMode=0750
+StateDirectory=pi3-kvm-repair
+StateDirectoryMode=0700
+EnvironmentFile=/etc/pi3-kvm/deepseek.env
+Environment=PYTHONPATH=/usr/local/lib/pi3-kvm
+ExecStart=/usr/bin/python3 -m pi3_kvm.repair_loop
+ExecStopPost=-/usr/local/bin/repairctl stop
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+DevicePolicy=closed
+PrivateDevices=yes
+ReadWritePaths=/run/pi3-kvm-repair
+
+[Install]
+WantedBy=multi-user.target

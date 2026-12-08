@@ -1,0 +1,16 @@
+[Unit]
+Description=Zero local HID keyboard service
+Requires=zero-kvm-gadget.service
+After=zero-kvm-gadget.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0007
+ExecStart=/usr/bin/python3 /usr/local/lib/zero-kbd/service.py --socket /run/zero-kbd.sock --hid /dev/hidg0 --group wuxiu --delay-ms 40
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

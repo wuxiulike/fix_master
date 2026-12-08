@@ -1,0 +1,17 @@
+[Unit]
+Description=Zero TC358743 capture readiness
+After=systemd-modules-load.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zero-kvm-capture-setup
+TimeoutStartSec=40
+RemainAfterExit=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+DevicePolicy=closed
+DeviceAllow=/dev/v4l-subdev0 rw
+
+[Install]
+WantedBy=multi-user.target

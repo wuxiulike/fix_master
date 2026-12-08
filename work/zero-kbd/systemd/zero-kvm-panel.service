@@ -1,0 +1,16 @@
+[Unit]
+Description=Zero KVM local status panel
+Requires=zero-kvm-gadget.service
+After=zero-kvm-gadget.service zero-kbd.service zero-mouse.service
+Wants=zero-kbd.service zero-mouse.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /usr/local/lib/zero-kbd/panel_service.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

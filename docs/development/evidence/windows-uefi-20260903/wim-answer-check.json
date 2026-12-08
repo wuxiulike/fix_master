@@ -1,0 +1,46 @@
+{
+  "builder_sha256": "3a5de7950d668248b4972868da69246219eaea9c3dfbf38a33ed984711ac2e56",
+  "checks": "passed",
+  "images": [
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/boot.wim",
+      "index": "1",
+      "path_count": 26668
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/boot.wim",
+      "index": "2",
+      "path_count": 27265
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/install.swm",
+      "index": "1",
+      "path_count": 178382
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/install.swm",
+      "index": "2",
+      "path_count": 178383
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/install.swm",
+      "index": "3",
+      "path_count": 180526
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/install.swm",
+      "index": "4",
+      "path_count": 180525
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/install.swm",
+      "index": "5",
+      "path_count": 180528
+    },
+    {
+      "archive": "/mnt/h/py/fix_master/artifacts/windows-uefi/build-20260903/tree/sources/install.swm",
+      "index": "6",
+      "path_count": 180530
+    }
+  ]
+}

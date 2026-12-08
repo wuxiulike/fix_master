@@ -1,0 +1,42 @@
+#!/usr/bin/python3
+from __future__ import annotations
+
+import json
+import os
+import socket
+import sys
+
+
+def fail(message: str) -> None:
+    response = {"ok": False, "error": message}
+    sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
+    raise SystemExit(2)
+
+
+if os.environ.get("SSH_ORIGINAL_COMMAND", "") != "request":
+    fail("only request is allowed")
+
+raw = sys.stdin.buffer.readline(65537)
+if not raw.endswith(b"\n") or len(raw) > 65536:
+    fail("invalid request size")
+
+try:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(135)
+        client.connect("/run/zero-kvm-executor/executor.sock")
+        client.sendall(raw)
+        response = client.makefile("rb").readline(65537)
+except (OSError, socket.timeout) as error:
+    fail(str(error))
+
+if not response.endswith(b"\n") or len(response) > 65536:
+    fail("invalid executor response")
+try:
+    envelope = json.loads(response)
+except json.JSONDecodeError:
+    fail("invalid executor response")
+if not isinstance(envelope, dict) or not isinstance(envelope.get("ok"), bool):
+    fail("invalid executor response")
+
+sys.stdout.buffer.write(response)
+raise SystemExit(0 if envelope["ok"] else 1)

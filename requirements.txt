@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+paramiko
+openai
+httpx
+pillow
+pydantic>=2
+websockets
+aiofiles
+pytest

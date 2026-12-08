@@ -1,0 +1,48 @@
+[Unit]
+Description=Hermes gateway for constrained Pi 3 KVM observation
+After=network-online.target pi3-kvm-repair-loop.service
+Requires=pi3-kvm-repair-loop.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi3-kvm-hermes
+Group=pi3-kvm-hermes
+SupplementaryGroups=pi3-kvm-media pi3-kvm-emergency
+WorkingDirectory=/var/lib/pi3-kvm-hermes
+Environment=HOME=/var/lib/pi3-kvm-hermes
+Environment=USER=pi3-kvm-hermes
+Environment=LOGNAME=pi3-kvm-hermes
+Environment=HERMES_HOME=/var/lib/pi3-kvm-hermes/.hermes
+Environment=VIRTUAL_ENV=/opt/pi3-kvm-hermes/venv
+Environment=PATH=/var/lib/pi3-kvm-hermes/.hermes/node/bin:/opt/pi3-kvm-hermes/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+EnvironmentFile=/etc/pi3-kvm/hermes-platforms.env
+EnvironmentFile=/etc/pi3-kvm/deepseek.env
+ExecStartPre=/usr/bin/test -x /opt/pi3-kvm-hermes/venv/bin/python
+ExecStart=/opt/pi3-kvm-hermes/venv/bin/python -m hermes_cli.main gateway run --external-supervisor
+Restart=always
+RestartSec=5
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=70
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/pi3-kvm-hermes
+BindReadOnlyPaths=/etc/pi3-kvm/hermes-config.yaml:/var/lib/pi3-kvm-hermes/.hermes/config.yaml
+
+[Install]
+WantedBy=multi-user.target

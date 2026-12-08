@@ -1,0 +1,24 @@
+[Unit]
+Description=Zero constrained KVM executor
+After=zero-kvm-gadget.service zero-kbd.service time-sync.target
+Requires=zero-kvm-gadget.service zero-kbd.service
+Wants=time-sync.target
+
+[Service]
+Type=simple
+User=root
+Group=zero-kvm-remote
+UMask=0007
+RuntimeDirectory=zero-kvm-executor
+RuntimeDirectoryMode=0750
+StateDirectory=zero-kvm
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /usr/local/lib/zero-kbd/kvm_executor.py --serve
+ExecStop=/usr/local/sbin/kvm-release-all
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

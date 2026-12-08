@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+configure_capture() {
+    attempt=0
+    while [ ! -c /dev/v4l-subdev0 ] || [ ! -c /dev/video0 ]; do
+        attempt=$((attempt + 1))
+        [ "$attempt" -lt 100 ] || return 1
+        sleep 0.1
+    done
+
+    /usr/bin/v4l2-ctl -d /dev/v4l-subdev0 --clear-edid 0 || return 1
+    /usr/bin/v4l2-ctl -d /dev/v4l-subdev0 \
+        --set-edid pad=0,file=/usr/local/share/zero-kvm/two-lane.edid
+}
+
+tries=0
+while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    if configure_capture; then
+        exit 0
+    fi
+    [ "$tries" -lt 3 ] || { echo 'TC358743 capture setup failed after 3 attempts' >&2; exit 1; }
+    sleep 2
+done

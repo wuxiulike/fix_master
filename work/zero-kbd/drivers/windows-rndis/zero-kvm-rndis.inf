@@ -1,0 +1,26 @@
+[Version]
+Signature="$Windows NT$"
+Class=Net
+ClassGuid={4d36e972-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+DriverVer=09/02/2026,1.0.0.0
+
+[Manufacturer]
+%Provider%=Models,NTamd64
+
+[Models.NTamd64]
+%Device%=RNDIS.NT.6.0,USB\VID_1D6B&PID_0109&MI_00
+
+[RNDIS.NT.6.0]
+Characteristics=0x84
+BusType=15
+include=netrndis.inf
+needs=usbrndis6.ndi
+
+[RNDIS.NT.6.0.Services]
+include=netrndis.inf
+needs=usbrndis6.ndi.Services
+
+[Strings]
+Provider="Zero KVM Lab"
+Device="Zero KVM Emergency Network"

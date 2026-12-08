@@ -1,0 +1,14 @@
+[Unit]
+Description=Zero USB HID keyboard gadget
+After=systemd-modules-load.service sys-kernel-config.mount
+Before=zero-kbd.service
+ConditionPathIsDirectory=/sys/kernel/config
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zero-kbd-gadget start
+ExecStop=/usr/local/sbin/zero-kbd-gadget stop
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

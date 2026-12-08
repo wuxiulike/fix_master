@@ -1,0 +1,46 @@
+Fix Master 非商业开源许可协议（Non-Commercial Research & Personal Study License）
+
+Copyright (c) 2026 wuxiulike. All rights reserved.
+
+【中文条款】
+
+1. 授权范围（仅供个人学习与研究）
+   本协议授予任何个人在遵守以下全部条件的前提下，免费获取、复制、修改、运行本软件源代码、脚本、硬件配置及文档（统称“本作品”）的非独占、不可转让、可撤销许可，且**仅限用于个人学习、技术研究、教学演示与非营利性个人实验**。
+
+2. 禁止商业用途（严禁商用）
+   未经版权方（wuxiulike）事先书面授权，任何个人、企业、机构或组织均**不得**将本作品（包括其全部、部分或任何衍生/修改版本）用于任何直接或间接的商业目的，包括但不限于：
+   (a) 出售、出租、分销本作品或内嵌本作品的硬件/软件产品；
+   (b) 将本作品部署为对外收费或以营利为目的的 SaaS、云主机、运维托管或技术支持服务；
+   (c) 在企业生产环境、商业交付项目或商业宣传产品中集成或使用本作品；
+   (d) 去除、篡改或隐藏本许可协议、版权声明及开源组件致谢声明。
+
+3. 衍生作品与署名要求
+   如基于本作品进行非商业性质的修改或二次学习研究，必须保留原始版权声明、本许可协议全文以及 `ACKNOWLEDGMENTS.md` 中的第三方开源组件致谢声明，且衍生作品同样仅限非商业个人学习与研究使用。
+
+4. 第三方开源组件
+   本项目依赖或集成了若干独立的第三方开源软件（详见 `ACKNOWLEDGMENTS.md`）。这些第三方组件各自受其原始开源许可证（如 MIT、BSD、Apache-2.0、GPL、LGPL 等）约束，本协议不改变任何第三方组件的原有许可条款。
+
+5. 免责声明与硬件安全提示
+   本作品按“现状（AS IS）”提供，不附带任何明示或暗示的担保（包括但不限于适销性、特定用途适用性及不侵权担保）。本作品涉及底层硬件 USB 外设模拟、BIOS/UEFI 操作及磁盘镜像挂载，使用者须自行评估并承担数据丢失、设备故障或操作失误引发的全部风险与责任。
+
+---
+
+【English Summary】
+
+1. Permitted Use (Personal Study & Research Only)
+   Permission is granted, free of charge, to any individual to obtain, copy, modify, and run this software, scripts, hardware configurations, and documentation ("the Work") strictly for **personal study, academic research, and non-commercial personal experimentation**, subject to the conditions below.
+
+2. Commercial Use Prohibited
+   Without prior written permission from the copyright holder (wuxiulike), no individual, company, or organization may use the Work—in whole, in part, or in any derivative form—for any direct or indirect commercial purpose, including but not limited to:
+   (a) Selling, leasing, or redistributing the Work or hardware/software products incorporating it;
+   (b) Offering paid or commercial SaaS, hosted KVM, managed IT, or commercial support services based on the Work;
+   (c) Deploying or integrating the Work in commercial production environments or commercial client deliverables;
+   (d) Removing or altering this license, copyright notices, or third-party acknowledgments.
+
+3. Attribution & Third-Party Components
+   All copies and non-commercial derivative works must retain this license, the copyright notice, and `ACKNOWLEDGMENTS.md`. Third-party open-source components referenced or used by this project remain governed by their respective upstream licenses.
+
+4. Disclaimer of Warranty
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DATA LOSS, HARDWARE DAMAGE, OR OTHER LIABILITY ARISING FROM THE USE OF THE WORK.
+
+如需商业授权，请通过 GitHub 仓库 Issue 联系版权方（https://github.com/wuxiulike/fix_master）。

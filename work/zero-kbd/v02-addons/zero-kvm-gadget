@@ -1,0 +1,282 @@
+#!/bin/sh
+set -eu
+
+GADGET=/sys/kernel/config/usb_gadget/zero_kvm
+CONFIG=/etc/zero-kvm/config.json
+PROFILE="${1:-safe}"
+
+case "$PROFILE" in
+    safe|boot_windows|boot_ubuntu|runtime|net_driver|net_windows|net_linux) ;;
+    stop) ;;
+    *) echo 'invalid profile' >&2; exit 2 ;;
+esac
+
+remove_dir_if_present() {
+    if [ -d "$1" ]; then
+        rmdir "$1"
+    fi
+}
+
+remove_function_link() {
+    name=$1
+    path="$GADGET/configs/c.1/$name"
+    if [ -L "$path" ]; then
+        rm "$path"
+    elif [ -e "$path" ]; then
+        echo "unexpected non-symlink function entry: $name" >&2
+        return 1
+    fi
+}
+
+remove_os_desc_link() {
+    path="$GADGET/os_desc/c.1"
+    if [ -L "$path" ]; then
+        rm "$path"
+    elif [ -e "$path" ]; then
+        echo 'unexpected non-symlink OS descriptor entry' >&2
+        return 1
+    fi
+}
+
+release_hid() {
+    if [ -x /usr/local/sbin/kvm-release-all ]; then
+        if ! /usr/local/sbin/kvm-release-all; then
+            echo 'HID release did not reach every interface; continuing with UDC reset' >&2
+        fi
+    fi
+}
+
+unbind_udc() {
+    if [ -r "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC")" ]; then
+        printf '\n' > "$GADGET/UDC"
+    fi
+    if [ -r "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC")" ]; then
+        echo 'failed to unbind UDC' >&2
+        return 1
+    fi
+}
+
+cleanup_gadget() {
+    if [ ! -d "$GADGET" ]; then
+        return 0
+    fi
+    unbind_udc
+    remove_os_desc_link
+    remove_function_link "mass_storage.usb0"
+    remove_function_link "rndis.usb0"
+    remove_function_link "ecm.usb0"
+    remove_function_link "hid.usb3"
+    remove_function_link "hid.usb2"
+    remove_function_link "hid.usb1"
+    remove_function_link "hid.usb0"
+    if [ -e "$GADGET/functions/mass_storage.usb0/lun.0/file" ]; then
+        printf '' > "$GADGET/functions/mass_storage.usb0/lun.0/file"
+    fi
+    remove_dir_if_present "$GADGET/configs/c.1/strings/0x409"
+    remove_dir_if_present "$GADGET/configs/c.1"
+    remove_dir_if_present "$GADGET/functions/mass_storage.usb0"
+    remove_dir_if_present "$GADGET/functions/rndis.usb0"
+    remove_dir_if_present "$GADGET/functions/ecm.usb0"
+    remove_dir_if_present "$GADGET/functions/hid.usb3"
+    remove_dir_if_present "$GADGET/functions/hid.usb2"
+    remove_dir_if_present "$GADGET/functions/hid.usb1"
+    remove_dir_if_present "$GADGET/functions/hid.usb0"
+    remove_dir_if_present "$GADGET/strings/0x409"
+    remove_dir_if_present "$GADGET"
+    if [ -e "$GADGET" ]; then
+        echo 'failed to remove gadget directory' >&2
+        return 1
+    fi
+}
+
+select_hids() {
+    case "$PROFILE" in
+        safe) HIDS="keyboard" ;;
+        boot_windows|boot_ubuntu) HIDS="keyboard relative absolute" ;;
+        runtime) HIDS="keyboard relative absolute gamepad" ;;
+        net_driver|net_windows|net_linux) HIDS="keyboard relative" ;;
+    esac
+}
+
+create_hid_functions() {
+    EXPECTED_HID_NODES=""
+    index=0
+    for kind in $HIDS; do
+        function="hid.usb$index"
+        mkdir -p "$GADGET/functions/$function"
+        # Output reports use EP0; reserve interrupt endpoints for HID input.
+        printf '1' > "$GADGET/functions/$function/no_out_endpoint"
+        case "$kind" in
+            keyboard)
+                printf '1' > "$GADGET/functions/$function/protocol"
+                printf '1' > "$GADGET/functions/$function/subclass"
+                printf '8' > "$GADGET/functions/$function/report_length"
+                printf '\005\001\011\006\241\001\005\007\031\340\051\347\025\000\045\001\165\001\225\010\201\002\225\001\165\010\201\001\225\005\165\001\005\010\031\001\051\005\221\002\225\001\165\003\221\001\225\006\165\010\025\000\045\145\005\007\031\000\051\145\201\000\300' > "$GADGET/functions/$function/report_desc"
+                ;;
+            relative)
+                printf '2' > "$GADGET/functions/$function/protocol"
+                printf '1' > "$GADGET/functions/$function/subclass"
+                printf '4' > "$GADGET/functions/$function/report_length"
+                printf '\005\001\011\002\241\001\011\001\241\000\005\011\031\001\051\003\025\000\045\001\225\003\165\001\201\002\225\001\165\005\201\001\005\001\011\060\011\061\011\070\025\201\045\177\165\010\225\003\201\006\300\300' > "$GADGET/functions/$function/report_desc"
+                ;;
+            absolute)
+                printf '0' > "$GADGET/functions/$function/protocol"
+                printf '0' > "$GADGET/functions/$function/subclass"
+                printf '6' > "$GADGET/functions/$function/report_length"
+                printf '\005\001\011\002\241\001\011\001\241\000\005\011\031\001\051\003\025\000\045\001\225\003\165\001\201\002\225\001\165\005\201\003\005\001\011\060\011\061\025\000\046\377\177\065\000\106\377\177\165\020\225\002\201\002\011\070\025\201\045\177\065\201\105\177\165\010\225\001\201\006\300\300' > "$GADGET/functions/$function/report_desc"
+                ;;
+            gamepad)
+                printf '0' > "$GADGET/functions/$function/protocol"
+                printf '0' > "$GADGET/functions/$function/subclass"
+                printf '12' > "$GADGET/functions/$function/report_length"
+                printf '\005\001\011\005\241\001\241\000\005\011\031\001\051\021\025\000\045\001\225\021\165\001\201\002\225\001\165\007\201\003\005\001\011\060\011\061\011\062\011\065\026\001\200\046\377\177\165\020\225\004\201\002\225\001\165\010\201\003\300\300' > "$GADGET/functions/$function/report_desc"
+                ;;
+        esac
+        ln -s "$GADGET/functions/$function" "$GADGET/configs/c.1/$function"
+        EXPECTED_HID_NODES="$EXPECTED_HID_NODES /dev/hidg$index"
+        index=$((index + 1))
+    done
+}
+
+configured_image() {
+    python3 -c 'import json, sys; print(json.load(open("/etc/zero-kvm/config.json", encoding="utf-8"))["images"][sys.argv[1]])' "$PROFILE"
+}
+
+configured_windows_media_type() {
+    python3 -c 'import json; print(json.load(open("/etc/zero-kvm/config.json", encoding="utf-8")).get("windows_media_type", "cdrom"))'
+}
+
+create_mass_storage() {
+    case "$PROFILE" in
+        boot_windows|boot_ubuntu|net_driver) ;;
+        *) return 0 ;;
+    esac
+    IMAGE=$(configured_image)
+    WINDOWS_MEDIA_TYPE=$(configured_windows_media_type)
+    CDROM=$(python3 /usr/local/lib/zero-kbd/media_policy.py "$PROFILE" "$IMAGE" "$WINDOWS_MEDIA_TYPE") || return 1
+    mkdir -p "$GADGET/functions/mass_storage.usb0"
+    printf '1' > "$GADGET/functions/mass_storage.usb0/lun.0/ro"
+    printf '%s' "$CDROM" > "$GADGET/functions/mass_storage.usb0/lun.0/cdrom"
+    printf '0' > "$GADGET/functions/mass_storage.usb0/lun.0/removable"
+    printf '%s' "$IMAGE" > "$GADGET/functions/mass_storage.usb0/lun.0/file"
+    ln -s "$GADGET/functions/mass_storage.usb0" "$GADGET/configs/c.1/mass_storage.usb0"
+}
+
+machine_mac_suffix() {
+    sha256sum /etc/machine-id | awk '{print substr($1,1,2) ":" substr($1,3,2) ":" substr($1,5,2) ":" substr($1,7,2) ":" substr($1,9,2)}'
+}
+
+create_network_function() {
+    FUNCTION=$1
+    SUFFIX=$(machine_mac_suffix)
+    mkdir -p "$GADGET/functions/$FUNCTION"
+    printf '02:%s' "$SUFFIX" > "$GADGET/functions/$FUNCTION/dev_addr"
+    printf '06:%s' "$SUFFIX" > "$GADGET/functions/$FUNCTION/host_addr"
+    if [ "$FUNCTION" = rndis.usb0 ]; then
+        printf 'RNDIS' > "$GADGET/functions/rndis.usb0/os_desc/interface.rndis/compatible_id"
+        printf '5162001' > "$GADGET/functions/rndis.usb0/os_desc/interface.rndis/sub_compatible_id"
+        printf '1' > "$GADGET/os_desc/use"
+        printf '0xcd' > "$GADGET/os_desc/b_vendor_code"
+        printf 'MSFT100' > "$GADGET/os_desc/qw_sign"
+        ln -s "$GADGET/configs/c.1" "$GADGET/os_desc/c.1"
+    fi
+    ln -s "$GADGET/functions/$FUNCTION" "$GADGET/configs/c.1/$FUNCTION"
+}
+
+create_network() {
+    case "$PROFILE" in
+        net_windows) create_network_function rndis.usb0 ;;
+        net_linux) create_network_function ecm.usb0 ;;
+        *) return 0 ;;
+    esac
+}
+
+select_identity() {
+    case "$PROFILE" in
+        safe) PID=0x0104; REV=0x0200; PRODUCT="Zero KVM Safe" ;;
+        boot_windows) PID=0x0105; REV=0x0301; PRODUCT="Zero KVM Windows Boot" ;;
+        boot_ubuntu) PID=0x0106; REV=0x0302; PRODUCT="Zero KVM Ubuntu Boot" ;;
+        runtime) PID=0x0107; REV=0x0203; PRODUCT="Zero KVM Runtime" ;;
+        net_driver) PID=0x0108; REV=0x0204; PRODUCT="Zero KVM Net Driver" ;;
+        net_windows) PID=0x0109; REV=0x0205; PRODUCT="Zero KVM Windows Net" ;;
+        net_linux) PID=0x010a; REV=0x0206; PRODUCT="Zero KVM Linux Net" ;;
+    esac
+}
+
+bind_udc() {
+    UDC_LIST=$(find /sys/class/udc -mindepth 1 -maxdepth 1 -printf '%f\n')
+    UDC_COUNT=$(printf '%s\n' "$UDC_LIST" | sed '/^$/d' | wc -l)
+    if [ "$UDC_COUNT" -ne 1 ]; then
+        echo 'expected exactly one USB Device Controller' >&2
+        return 1
+    fi
+    printf '%s' "$UDC_LIST" > "$GADGET/UDC"
+}
+
+wait_hid_nodes() {
+    for node in $EXPECTED_HID_NODES; do
+        attempt=0
+        while [ ! -c "$node" ]; do
+            attempt=$((attempt + 1))
+            [ "$attempt" -lt 50 ] || { echo "HID node did not appear: $node" >&2; return 1; }
+            sleep 0.1
+        done
+    done
+}
+
+build_profile() {
+    modprobe libcomposite
+    cleanup_gadget
+    select_hids
+    select_identity
+    case "$PROFILE" in
+        net_windows|net_linux) DEVICE_CLASS=0xEF; DEVICE_SUBCLASS=0x02; DEVICE_PROTOCOL=0x01 ;;
+        *) DEVICE_CLASS=0x00; DEVICE_SUBCLASS=0x00; DEVICE_PROTOCOL=0x00 ;;
+    esac
+    mkdir -p "$GADGET"
+    printf '0x1d6b' > "$GADGET/idVendor"
+    printf '%s' "$PID" > "$GADGET/idProduct"
+    printf '%s' "$REV" > "$GADGET/bcdDevice"
+    printf '0x0200' > "$GADGET/bcdUSB"
+    printf '%s' "$DEVICE_CLASS" > "$GADGET/bDeviceClass"
+    printf '%s' "$DEVICE_SUBCLASS" > "$GADGET/bDeviceSubClass"
+    printf '%s' "$DEVICE_PROTOCOL" > "$GADGET/bDeviceProtocol"
+
+    mkdir -p "$GADGET/strings/0x409"
+    tr -d '\n' < /etc/machine-id | cut -c1-16 > "$GADGET/strings/0x409/serialnumber"
+    printf 'FixMaster' > "$GADGET/strings/0x409/manufacturer"
+    printf '%s' "$PRODUCT" > "$GADGET/strings/0x409/product"
+
+    mkdir -p "$GADGET/configs/c.1/strings/0x409"
+    printf '%s' "$PROFILE" > "$GADGET/configs/c.1/strings/0x409/configuration"
+    printf '500' > "$GADGET/configs/c.1/MaxPower"
+    create_network
+    create_hid_functions
+    create_mass_storage
+    bind_udc
+    wait_hid_nodes
+}
+
+fallback_on_failure() {
+    status=$?
+    trap - EXIT HUP INT TERM
+    if [ "$status" -eq 0 ]; then
+        status=1
+    fi
+    cleanup_gadget || true
+    if [ "$PROFILE" != safe ] && [ "$PROFILE" != stop ]; then
+        "$0" safe || true
+    fi
+    exit "$status"
+}
+
+release_hid
+if [ "$PROFILE" = stop ]; then
+    cleanup_gadget
+    exit 0
+fi
+
+trap fallback_on_failure EXIT HUP INT TERM
+build_profile
+trap - EXIT HUP INT TERM
+

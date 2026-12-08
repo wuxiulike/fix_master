@@ -1,0 +1,112 @@
+#!/usr/bin/python3
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import sys
+from collections.abc import Sequence
+from typing import Any
+
+
+SOCKET_PATH = "/run/pi3-kvm/capture.sock"
+MAX_LINE_BYTES = 64 * 1024
+CLIP_DURATIONS = (3, 5, 10)
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="capturectl")
+    parser.add_argument("command", choices=["status", "still", "clip"])
+    parser.add_argument("duration", nargs="?", type=int, choices=CLIP_DURATIONS)
+    args = parser.parse_args(argv)
+    if args.command == "clip" and args.duration is None:
+        parser.error("clip 要求 duration 为 3、5 或 10")
+    if args.command != "clip" and args.duration is not None:
+        parser.error("只有 clip 接受 duration")
+    return args
+
+
+def request_from_args(args: argparse.Namespace) -> dict[str, object]:
+    if args.command in {"status", "still"} and args.duration is None:
+        return {"command": args.command}
+    if args.command == "clip" and args.duration in CLIP_DURATIONS:
+        return {"command": "clip", "duration": args.duration}
+    raise ValueError("无法组装不受支持的请求")
+
+
+def encode_request(request: dict[str, object]) -> bytes:
+    raw = (
+        json.dumps(request, ensure_ascii=False, separators=(",", ":"))
+        .encode("utf-8")
+        + b"\n"
+    )
+    if b"\n" in raw[:-1] or len(raw) > MAX_LINE_BYTES:
+        raise ValueError("请求必须是单行且不超过 64 KiB")
+    return raw
+
+
+def decode_response(raw: bytes) -> dict[str, Any]:
+    if (
+        not raw.endswith(b"\n")
+        or b"\n" in raw[:-1]
+        or len(raw) > MAX_LINE_BYTES
+    ):
+        raise ValueError("响应必须是单行且不超过 64 KiB")
+    try:
+        response = json.loads(raw, parse_constant=_reject_json_constant)
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValueError("响应不是有效 JSON") from error
+    if not isinstance(response, dict):
+        raise ValueError("响应必须是 JSON 对象")
+    return response
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"响应包含非标准 JSON 常量: {value}")
+
+
+def validate_response(response: dict[str, Any]) -> bool:
+    ok = response.get("ok")
+    if ok is True:
+        if set(response) != {"ok", "result"}:
+            raise ValueError("成功响应字段无效")
+        return True
+    if ok is False:
+        if set(response) != {"ok", "error"}:
+            raise ValueError("错误响应字段无效")
+        error = response["error"]
+        if (
+            not isinstance(error, dict)
+            or set(error) != {"code", "message"}
+            or not isinstance(error["code"], str)
+            or not isinstance(error["message"], str)
+        ):
+            raise ValueError("错误响应内容无效")
+        return False
+    raise ValueError("响应缺少布尔 ok 字段")
+
+
+def exchange(request: dict[str, object]) -> dict[str, Any]:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.connect(SOCKET_PATH)
+        client.sendall(encode_request(request))
+        with client.makefile("rb") as reader:
+            raw = reader.read(MAX_LINE_BYTES + 1)
+    return decode_response(raw)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        response = exchange(request_from_args(args))
+        ok = validate_response(response)
+    except (OSError, ValueError) as error:
+        print(f"capturectl: {error}", file=sys.stderr)
+        return 2
+
+    print(json.dumps(response, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

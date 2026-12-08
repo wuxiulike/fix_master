@@ -1,0 +1,14 @@
+[Unit]
+Description=Zero KVM USB network sharing
+After=network-online.target zero-kvm-gadget.service
+PartOf=zero-kvm-gadget.service
+OnFailure=zero-kvm-safe.service
+
+[Service]
+Type=exec
+ExecStartPre=/usr/local/sbin/zero-kvm-network up
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/zero-kvm/zero-kvm-dnsmasq.conf
+ExecStartPost=/usr/local/sbin/zero-kvm-network check
+ExecStopPost=/usr/local/sbin/zero-kvm-network down
+TimeoutStopSec=15
+NoNewPrivileges=yes

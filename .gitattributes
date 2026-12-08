@@ -1,0 +1,24 @@
+.gitattributes text eol=lf
+docs/development/evidence/** -text
+docs/development/evidence/**/commands.log -whitespace
+work/zero-kbd/SHA256SUMS text eol=lf
+work/zero-kbd/drivers/windows-rndis/* text eol=crlf
+work/zero-kbd/remote-config.txt text eol=lf
+work/zero-kbd/config/*.conf text eol=lf
+work/zero-kbd/config/*.json* text eol=lf
+work/zero-kbd/config/*.nft text eol=lf
+work/zero-kbd/src/* text eol=lf
+work/zero-kbd/systemd/*.service text eol=lf
+work/zero-kbd/tests/*.py text eol=lf
+work/zero-kbd/*.sh text eol=lf
+work/pi3-kvm/*.sh text eol=lf
+work/pi3-kvm/bin/* text eol=lf
+work/pi3-kvm/config/* text eol=lf
+work/pi3-kvm/src/**/*.py text eol=lf
+work/pi3-kvm/systemd/*.service text eol=lf
+work/pi3-kvm/tests/*.py text eol=lf
+work/pi3-kvm/edid/*.edid text eol=lf
+work/pi3-kvm/hermes/**/*.md text eol=lf
+work/pi3-kvm/hermes/**/scripts/* text eol=lf
+work/shared/protocol/*.json text eol=lf
+work/shared/test-vectors/*.json text eol=lf

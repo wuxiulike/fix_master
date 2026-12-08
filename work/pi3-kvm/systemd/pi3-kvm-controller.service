@@ -1,0 +1,28 @@
+[Unit]
+Description=Pi 3 constrained KVM approval controller
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=pi3-kvm
+Group=pi3-kvm-planner
+SupplementaryGroups=pi3-kvm-approver pi3-kvm-media pi3-kvm-emergency
+UMask=0007
+RuntimeDirectory=pi3-kvm-controller pi3-kvm-approval pi3-kvm-emergency
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+StateDirectory=pi3-kvm
+StateDirectoryMode=0700
+Environment=PYTHONPATH=/usr/local/lib/pi3-kvm
+ExecStart=/usr/bin/python3 -m pi3_kvm.controller_server --identity /var/lib/pi3-kvm/keys/zero_executor
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/pi3-kvm-controller /run/pi3-kvm-approval /run/pi3-kvm-emergency /var/lib/pi3-kvm
+
+[Install]
+WantedBy=multi-user.target

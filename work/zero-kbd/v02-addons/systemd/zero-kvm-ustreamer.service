@@ -1,0 +1,16 @@
+[Unit]
+Description=Zero KVM uStreamer hardware MJPEG capture
+Requires=zero-kvm-capture-ready.service
+After=zero-kvm-capture-ready.service network.target
+
+[Service]
+Type=simple
+User=zero-kvm-capture
+Group=zero-kvm-capture
+SupplementaryGroups=video
+ExecStart=/usr/bin/ustreamer --device=/dev/video0 --format=uyvy --encoder=m2m-image --m2m-device=/dev/video31 --dv-timings --persistent --drop-same-frames=5 --quality=60 --desired-fps=20 --host=0.0.0.0 --port=8080 --allow-origin=*
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,120 @@
+#!/bin/sh
+set -eu
+
+GADGET=/sys/kernel/config/usb_gadget/zero_kbd
+
+remove_dir_if_present() {
+    if [ -d "$1" ]; then
+        rmdir "$1"
+    fi
+}
+
+remove_function_link() {
+    name=$1
+    path="$GADGET/configs/c.1/$name"
+    if [ -L "$path" ]; then
+        rm "$path"
+    elif [ -e "$path" ]; then
+        echo "unexpected non-symlink HID function entry: $name" >&2
+        return 1
+    fi
+}
+
+gadget_is_complete() {
+    [ -L "$GADGET/configs/c.1/hid.usb0" ] || return 1
+    [ -L "$GADGET/configs/c.1/hid.usb1" ] || return 1
+    [ -L "$GADGET/configs/c.1/hid.usb2" ] || return 1
+    [ "$(cat "$GADGET/functions/hid.usb0/report_length" 2>/dev/null)" = "8" ] || return 1
+    [ "$(cat "$GADGET/functions/hid.usb1/report_length" 2>/dev/null)" = "4" ] || return 1
+    [ "$(cat "$GADGET/functions/hid.usb2/report_length" 2>/dev/null)" = "6" ] || return 1
+}
+
+stop_gadget() {
+    if [ ! -d "$GADGET" ]; then
+        return 0
+    fi
+    if [ -r "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC")" ]; then
+        printf '\n' > "$GADGET/UDC"
+    fi
+    if [ -r "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC")" ]; then
+        echo 'failed to unbind UDC' >&2
+        return 1
+    fi
+    remove_function_link "hid.usb2"
+    remove_function_link "hid.usb1"
+    remove_function_link "hid.usb0"
+    remove_dir_if_present "$GADGET/configs/c.1/strings/0x409"
+    remove_dir_if_present "$GADGET/configs/c.1"
+    remove_dir_if_present "$GADGET/functions/hid.usb2"
+    remove_dir_if_present "$GADGET/functions/hid.usb1"
+    remove_dir_if_present "$GADGET/functions/hid.usb0"
+    remove_dir_if_present "$GADGET/strings/0x409"
+    remove_dir_if_present "$GADGET"
+    if [ -e "$GADGET" ]; then
+        echo 'failed to remove gadget directory' >&2
+        return 1
+    fi
+}
+
+start_gadget() {
+    modprobe libcomposite
+    if [ -r "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC")" ]; then
+        if gadget_is_complete; then
+            return 0
+        fi
+        echo 'existing gadget is incomplete; rebuilding' >&2
+    fi
+    stop_gadget
+    trap 'stop_gadget' EXIT HUP INT TERM
+
+    mkdir -p "$GADGET"
+    printf '0x1d6b' > "$GADGET/idVendor"
+    printf '0x0104' > "$GADGET/idProduct"
+    printf '0x0100' > "$GADGET/bcdDevice"
+    printf '0x0200' > "$GADGET/bcdUSB"
+
+    mkdir -p "$GADGET/strings/0x409"
+    tr -d '\n' < /etc/machine-id | cut -c1-16 > "$GADGET/strings/0x409/serialnumber"
+    printf 'Wuxiu' > "$GADGET/strings/0x409/manufacturer"
+    printf 'Zero KVM HID' > "$GADGET/strings/0x409/product"
+
+    mkdir -p "$GADGET/configs/c.1/strings/0x409"
+    printf 'Keyboard + Mouse' > "$GADGET/configs/c.1/strings/0x409/configuration"
+    printf '500' > "$GADGET/configs/c.1/MaxPower"
+
+    mkdir -p "$GADGET/functions/hid.usb0"
+    printf '1' > "$GADGET/functions/hid.usb0/protocol"
+    printf '1' > "$GADGET/functions/hid.usb0/subclass"
+    printf '8' > "$GADGET/functions/hid.usb0/report_length"
+    printf '\005\001\011\006\241\001\005\007\031\340\051\347\025\000\045\001\165\001\225\010\201\002\225\001\165\010\201\001\225\005\165\001\005\010\031\001\051\005\221\002\225\001\165\003\221\001\225\006\165\010\025\000\045\145\005\007\031\000\051\145\201\000\300' > "$GADGET/functions/hid.usb0/report_desc"
+    ln -s "$GADGET/functions/hid.usb0" "$GADGET/configs/c.1/hid.usb0"
+
+    mkdir -p "$GADGET/functions/hid.usb1"
+    printf '2' > "$GADGET/functions/hid.usb1/protocol"
+    printf '1' > "$GADGET/functions/hid.usb1/subclass"
+    printf '4' > "$GADGET/functions/hid.usb1/report_length"
+    printf '\005\001\011\002\241\001\011\001\241\000\005\011\031\001\051\003\025\000\045\001\225\003\165\001\201\002\225\001\165\005\201\001\005\001\011\060\011\061\011\070\025\201\045\177\165\010\225\003\201\006\300\300' > "$GADGET/functions/hid.usb1/report_desc"
+    ln -s "$GADGET/functions/hid.usb1" "$GADGET/configs/c.1/hid.usb1"
+
+    mkdir -p "$GADGET/functions/hid.usb2"
+    printf '0' > "$GADGET/functions/hid.usb2/protocol"
+    printf '0' > "$GADGET/functions/hid.usb2/subclass"
+    printf '6' > "$GADGET/functions/hid.usb2/report_length"
+    printf '\005\001\011\002\241\001\011\001\241\000\005\011\031\001\051\003\025\000\045\001\225\003\165\001\201\002\225\001\165\005\201\001\005\001\011\060\011\061\026\000\000\046\377\177\165\020\225\002\201\002\011\070\025\201\045\177\165\010\225\001\201\006\300\300' > "$GADGET/functions/hid.usb2/report_desc"
+    ln -s "$GADGET/functions/hid.usb2" "$GADGET/configs/c.1/hid.usb2"
+
+    UDC_NAME=$(find /sys/class/udc -mindepth 1 -maxdepth 1 -printf '%f\n' | head -n 1)
+    if [ -z "$UDC_NAME" ]; then
+        echo 'No USB Device Controller found' >&2
+        exit 1
+    fi
+    printf '%s' "$UDC_NAME" > "$GADGET/UDC"
+    trap - EXIT HUP INT TERM
+}
+
+case "${1:-start}" in
+    start) start_gadget ;;
+    stop) stop_gadget ;;
+    restart) stop_gadget; start_gadget ;;
+    *) echo "usage: $0 {start|stop|restart}" >&2; exit 2 ;;
+esac

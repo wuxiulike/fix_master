@@ -1,0 +1,11 @@
+{
+  "images": {
+    "boot_windows": "/srv/zero-kvm/images/windows.iso",
+    "boot_ubuntu": "/srv/zero-kvm/images/ubuntu.iso",
+    "net_driver": "/srv/zero-kvm/images/windows-rndis-driver.iso"
+  },
+  "windows_media_type": "cdrom",
+  "sha256_file": "/srv/zero-kvm/images/SHA256SUMS",
+  "status_file": "/run/zero-kvm/status.json",
+  "switching_file": "/run/zero-kvm/switching"
+}

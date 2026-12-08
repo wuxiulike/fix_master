@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+command=${1:-}
+case "$command" in
+    status|screenshot|observe|observe-5s)
+        [ "$#" -eq 1 ] || {
+            echo "usage: repair-tool $command" >&2
+            exit 2
+        }
+        exec /usr/local/bin/repair-loopctl "$command"
+        ;;
+    plan-status)
+        [ "$#" -eq 2 ] || {
+            echo "usage: repair-tool plan-status PLAN_ID" >&2
+            exit 2
+        }
+        case "$2" in
+            [0-9][0-9][0-9][0-9]) ;;
+            *) echo "PLAN_ID must be exactly four digits" >&2; exit 2 ;;
+        esac
+        exec /usr/local/bin/repair-loopctl plan-status "$2"
+        ;;
+    stop)
+        [ "$#" -eq 1 ] || {
+            echo "usage: repair-tool stop" >&2
+            exit 2
+        }
+        exec /usr/local/bin/repairctl stop
+        ;;
+    *)
+        echo "unsupported repair command" >&2
+        exit 2
+        ;;
+esac

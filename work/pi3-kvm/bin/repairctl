@@ -1,0 +1,114 @@
+#!/usr/bin/python3
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import sys
+
+
+PLANNER_SOCKET = "/run/pi3-kvm-controller/control.sock"
+APPROVAL_SOCKET = "/run/pi3-kvm-approval/approval.sock"
+EMERGENCY_SOCKET = "/run/pi3-kvm-emergency/stop.sock"
+CLIENT_TIMEOUT_SECONDS = 280
+
+
+def build_request(args: argparse.Namespace) -> dict[str, object]:
+    if args.command == "observe-context":
+        return {"command": "observe_context"}
+    if args.command == "create-plan":
+        try:
+            actions = json.loads(args.actions_json)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"actions_json 无效: {error}") from error
+        return {
+            "command": "create_plan",
+            "media_sha256": args.media_sha256,
+            "state_generation": args.state_generation,
+            "goal": args.goal,
+            "risk": args.risk,
+            "actions": actions,
+        }
+    if args.command in {"approve", "reject"}:
+        return {
+            "command": args.command,
+            "plan_id": args.plan_id,
+        }
+    if args.command == "execute":
+        return {
+            "command": "execute",
+            "plan_id": args.plan_id,
+        }
+    if args.command == "status":
+        return {"command": "status", "plan_id": args.plan_id}
+    return {"command": "stop"}
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(prog="repairctl")
+    commands = result.add_subparsers(dest="command", required=True)
+    commands.add_parser("observe-context")
+
+    create = commands.add_parser("create-plan")
+    create.add_argument("media_sha256")
+    create.add_argument("state_generation", type=int)
+    create.add_argument("goal")
+    create.add_argument("risk", choices=("low", "medium", "high"))
+    create.add_argument("actions_json")
+
+    for name in ("approve", "reject"):
+        command = commands.add_parser(name)
+        command.add_argument("plan_id")
+
+    execute = commands.add_parser("execute")
+    execute.add_argument("plan_id")
+
+    status = commands.add_parser("status")
+    status.add_argument("plan_id")
+    commands.add_parser("stop")
+    return result
+
+
+def socket_path(args: argparse.Namespace) -> str:
+    if args.command == "stop":
+        return EMERGENCY_SOCKET
+    if args.command in {"approve", "reject"}:
+        return APPROVAL_SOCKET
+    return PLANNER_SOCKET
+
+
+def main() -> int:
+    args = parser().parse_args()
+    try:
+        request = build_request(args)
+        payload = (
+            json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode(
+                "utf-8"
+            )
+            + b"\n"
+        )
+        if len(payload) > 65536:
+            raise ValueError("请求超过 64 KiB")
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(CLIENT_TIMEOUT_SECONDS)
+            client.connect(socket_path(args))
+            client.sendall(payload)
+            response = client.makefile("rb").read(65537)
+        if (
+            not response.endswith(b"\n")
+            or len(response) > 65536
+            or response.count(b"\n") != 1
+        ):
+            raise ValueError("控制器响应无效")
+        envelope = json.loads(response)
+        if not isinstance(envelope, dict) or not isinstance(envelope.get("ok"), bool):
+            raise ValueError("控制器响应无效")
+    except (OSError, socket.timeout, ValueError, json.JSONDecodeError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    print(json.dumps(envelope, ensure_ascii=False, indent=2))
+    return 0 if envelope["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

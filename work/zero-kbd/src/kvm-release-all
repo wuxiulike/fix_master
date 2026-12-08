@@ -1,0 +1,18 @@
+#!/bin/sh
+set -u
+
+usb_host_is_detached() {
+    set -- /sys/class/udc/*/state
+    [ "$#" -eq 1 ] &&
+        [ -r "$1" ] &&
+        [ "$(cat "$1")" = "not attached" ]
+}
+
+status=0
+if ! usb_host_is_detached && ! /usr/local/bin/kbdctl release-all; then
+    status=1
+fi
+if [ -S /run/zero-mouse.sock ] && ! /usr/local/bin/mousectl release-all; then
+    status=1
+fi
+exit "$status"
